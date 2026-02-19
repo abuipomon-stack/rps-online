@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>RPS Online</title>
+</head>
+
+<body style="background:#111;color:white;text-align:center;font-family:Arial">
+
+<h1>RPS Online Multiplayer</h1>
+
+<h2 id="globalOnline">Players Online: 0</h2>
+
+<input id="room" placeholder="Enter Room Code">
+<button onclick="joinRoom()">Join Room</button>
+
+<div id="game" style="display:none; margin-top:20px;">
+  <h3 id="roomStatus"></h3>
+
+  <button onclick="play('rock')">Rock</button>
+  <button onclick="play('paper')">Paper</button>
+  <button onclick="play('scissors')">Scissors</button>
+
+  <h2 id="result"></h2>
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { 
+  getDatabase, 
+  ref, 
+  set, 
+  onValue, 
+  onDisconnect, 
+  remove 
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+/* ===================== */
+/* 🔥 PASTE CONFIG DISINI */
+/* ===================== */
+const firebaseConfig = {
+  apiKey: "AIzaSyAj0Vt8iOx2S5nATUdeWinE3kocsNeSl5g",
+  authDomain: "rps-online-89707.firebaseapp.com",
+  databaseURL: "https://rps-online-89707-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "rps-online-89707",
+  storageBucket: "rps-online-89707.firebasestorage.app",
+  messagingSenderId: "458599997599",
+  appId: "1:458599997599:web:ba05c37b47647f68b002aa",
+  measurementId: "G-Q3GQNEN1Y3"
+};
+
+const app = initializeApp(firebaseConfig);
+const database = getDatabase(app);
+
+/* ===================== */
+/* GLOBAL ONLINE SYSTEM  */
+/* ===================== */
+
+let playerId = Math.random().toString(36).substring(2);
+
+// Global presence reference
+const globalPresenceRef = ref(database, 'presence/' + playerId);
+
+// Set online saat buka web
+set(globalPresenceRef, {
+  online: true,
+  timestamp: Date.now()
+});
+
+// Auto remove saat tab ditutup
+onDisconnect(globalPresenceRef).remove();
+
+// Listen global online count
+const presenceRef = ref(database, 'presence');
+
+onValue(presenceRef, (snapshot) => {
+  const data = snapshot.val();
+  const count = data ? Object.keys(data).length : 0;
+  document.getElementById("globalOnline").innerText =
+    "Players Online: " + count;
+});
+
+
+/* ===================== */
+/* ROOM SYSTEM           */
+/* ===================== */
+
+let roomCode = null;
+
+window.joinRoom = function() {
+  roomCode = document.getElementById("room").value;
+
+  if (!roomCode) {
+    alert("Enter room code!");
+    return;
+  }
+
+  document.getElementById("game").style.display = "block";
+  document.getElementById("roomStatus").innerText =
+    "Joined Room: " + roomCode;
+
+  listenMoves();
+};
+
+window.play = function(choice) {
+
+  const moveRef = ref(database, 'rooms/' + roomCode + '/moves/' + playerId);
+
+  set(moveRef, {
+    choice: choice
+  });
+
+  document.getElementById("result").innerText =
+    "Waiting for opponent...";
+};
+
+
+function listenMoves() {
+
+  const movesRef = ref(database, 'rooms/' + roomCode + '/moves');
+
+  onValue(movesRef, (snapshot) => {
+    const data = snapshot.val();
+    if (!data) return;
+
+    const players = Object.values(data);
+
+    if (players.length < 2) return;
+
+    const p1 = players[0].choice;
+    const p2 = players[1].choice;
+
+    checkWinner(p1, p2);
+  });
+}
+
+
+/* ===================== */
+/* GAME LOGIC            */
+/* ===================== */
+
+function checkWinner(p1, p2) {
+
+  let result;
+
+  if (p1 === p2) result = "Draw!";
+  else if (
+    (p1 === 'rock' && p2 === 'scissors') ||
+    (p1 === 'paper' && p2 === 'rock') ||
+    (p1 === 'scissors' && p2 === 'paper')
+  ) {
+    result = "Player 1 Wins!";
+  }
+  else {
+    result = "Player 2 Wins!";
+  }
+
+  document.getElementById("result").innerText =
+    "P1: " + p1 + " | P2: " + p2 + " → " + result;
+}
+
+</script>
+
+</body>
+</html>
